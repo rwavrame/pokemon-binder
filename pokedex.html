@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Russell's Pokédex Binder</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#1a1a2e;color:#e0e0ee;min-height:100vh}
+header{position:sticky;top:0;z-index:20;background:#12122a;border-bottom:1px solid #2a2a55;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header h1{font-size:15px;font-weight:700;margin-right:10px;white-space:nowrap}
+.stat{font-size:12px;color:#8888aa}.stat b{color:#e0e0ee}
+.progress-wrap{flex:1;min-width:120px;height:8px;background:#222;border-radius:6px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#3ddc97,#5b8cff);transition:width .3s}
+header input[type=text]{background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px;width:140px}
+header button,header select{background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+header button:hover{border-color:#5b8cff}
+.tabs{display:flex;gap:4px;margin-bottom:10px}
+.tabs button{padding:7px 14px;border:1px solid #333;background:#16162e;color:#888;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+.tabs button.active{background:#5b8cff;color:#fff;border-color:#5b8cff}
+main{max-width:1200px;margin:0 auto;padding:16px}
+
+/* Section dividers */
+.section-divider{
+  text-align:center;padding:10px;margin:20px 0 10px;
+  border:1px dashed #334;border-radius:8px;
+  color:#6678aa;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  background:#0e1020;
+}
+
+.binder-page{
+  background:linear-gradient(135deg,#1e2a48 0%,#1a2040 50%,#1e2a48 100%);
+  border:3px solid #2a3560;border-radius:14px;padding:18px;margin-bottom:20px;
+  box-shadow:0 4px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.04);position:relative;
+}
+.page-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:0 4px}
+.page-label h2{font-size:12px;color:#6678aa;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.page-label .range{font-size:11px;color:#556688}
+.card-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:10px}
+@media(max-width:700px){.card-grid{grid-template-columns:repeat(3,1fr);gap:8px}}
+@media(max-width:480px){.card-grid{grid-template-columns:repeat(2,1fr)}}
+
+.pocket{
+  position:relative;aspect-ratio:63/88;background:#0a0e1e;border:2px dashed rgba(120,140,180,.18);
+  border-radius:8px;overflow:hidden;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s,opacity .2s;
+  opacity:.55; /* missing default = faded so owned really pops */
+}
+.pocket:hover{transform:translateY(-2px);border-color:#5b8cff;box-shadow:0 4px 16px rgba(91,140,255,.2);opacity:1}
+.pocket.owned{
+  border:2px solid #3ddc97;border-style:solid;
+  box-shadow:0 0 14px rgba(61,220,151,.25);
+  opacity:1;
+}
+.pocket.ordered{
+  border:2px solid #ffb347;border-style:solid;
+  box-shadow:0 0 12px rgba(255,179,71,.2);
+  opacity:.92;
+}
+.pocket .card-img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .3s}
+.pocket .card-img.loaded{opacity:1}
+/* Missing pocket: card image dimmed and desaturated */
+.pocket:not(.owned):not(.ordered):not(.empty-slot):not(.gen10-slot) .card-img{
+  filter:grayscale(.7) brightness(.45);
+}
+.pocket:not(.owned):not(.ordered):not(.empty-slot):not(.gen10-slot):hover .card-img{
+  filter:none;
+}
+/* Ordered pocket: image slightly desaturated */
+.pocket.ordered .card-img{filter:saturate(.85) brightness(.92)}
+.pocket .sprite-wrap{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  /* Match page background so missing slots look "empty" */
+  background:linear-gradient(135deg,#1e2a48 0%,#1a2040 50%,#1e2a48 100%);
+  transition:opacity .3s;
+}
+.pocket.owned .sprite-wrap{background:linear-gradient(180deg,#0d1225 0%,#141830 100%)}
+.pocket.ordered .sprite-wrap{background:linear-gradient(180deg,#1f1a10 0%,#2a1f10 100%)}
+.pocket .sprite-wrap.hidden{opacity:0;pointer-events:none}
+.pocket .sprite-wrap img{width:56%;image-rendering:pixelated;opacity:.35;filter:grayscale(.6)}
+.pocket.owned .sprite-wrap img{opacity:.7;filter:none}
+.pocket.ordered .sprite-wrap img{opacity:.6;filter:saturate(.7)}
+.pocket .sprite-name{font-size:10px;color:#445;text-transform:capitalize;margin-top:4px;text-align:center;padding:0 4px;opacity:.6}
+.pocket.owned .sprite-name{color:#556;opacity:1}
+.pocket.ordered .sprite-name{color:#aa8855;opacity:1}
+/* Sprite-mode styling: nicer presentation when sprite is the primary visual */
+body.sprite-mode .pocket .sprite-wrap{background:linear-gradient(135deg,#1e2a48 0%,#1a2040 50%,#1e2a48 100%)}
+body.sprite-mode .pocket.owned .sprite-wrap{background:linear-gradient(180deg,#e8f0ff 0%,#c8d8f0 100%)}
+body.sprite-mode .pocket.ordered .sprite-wrap{background:linear-gradient(180deg,#fff0d8 0%,#ffd9a0 100%)}
+body.sprite-mode .pocket .sprite-wrap img{width:78%;opacity:.3;filter:grayscale(.6) drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+body.sprite-mode .pocket.owned .sprite-wrap img{opacity:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+body.sprite-mode .pocket.ordered .sprite-wrap img{opacity:.85;filter:saturate(.9) drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+body.sprite-mode .pocket .sprite-name{color:#778;font-weight:500;font-size:11px;margin-top:6px;opacity:.7}
+body.sprite-mode .pocket.owned .sprite-name{color:#234;font-weight:600;opacity:1}
+body.sprite-mode .pocket.ordered .sprite-name{color:#7a4f1c;font-weight:600;opacity:1}
+body.sprite-mode .pocket .card-img{display:none}
+body.sprite-mode .pocket .loading-dots{display:none}
+body.sprite-mode .pocket .sprite-wrap{opacity:1!important}
+body.sprite-mode .pocket.empty-slot .sprite-wrap{background:repeating-linear-gradient(45deg,#0a0e1e,#0a0e1e 6px,#0d1128 6px,#0d1128 12px)}
+body.sprite-mode .pocket.empty-slot .sprite-name{color:#334}
+body.sprite-mode .pocket.gen10-slot .sprite-wrap{background:linear-gradient(180deg,#101020,#0e0e1c)}
+body.sprite-mode .pocket.gen10-slot .sprite-name{color:#445}
+.pocket .dex-badge{
+  position:absolute;top:3px;left:3px;background:rgba(0,0,0,.7);color:#8899bb;
+  font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;z-index:2;
+}
+.pocket.owned .dex-badge{color:#3ddc97}
+.pocket.ordered .dex-badge{color:#ffb347}
+.pocket .type-badge{
+  position:absolute;top:3px;right:3px;font-size:7px;font-weight:700;padding:1px 4px;border-radius:3px;z-index:2;
+}
+.badge-alolan{background:#74c2e8;color:#000}
+.badge-galarian{background:#d783e8;color:#000}
+.badge-hisuian{background:#e8b474;color:#000}
+.badge-paldean{background:#e87474;color:#000}
+.badge-mega{background:#ffd700;color:#000}
+.badge-primal{background:#ff4466;color:#fff}
+.badge-gen10{background:#444;color:#aaa}
+/* "NO CARD" diagonal stripe for Megas that have no TCG card */
+.pocket.nocard{opacity:.35;border-style:dashed;border-color:#664}
+.pocket.nocard:hover{opacity:.85}
+.pocket.nocard::before{
+  content:'NO TCG CARD';position:absolute;top:48%;left:-25%;right:-25%;
+  background:rgba(50,40,20,.9);color:#ffd700;font-size:7px;font-weight:900;letter-spacing:1.5px;
+  text-align:center;padding:2px 0;transform:rotate(-20deg);z-index:4;
+  pointer-events:none;border-top:1px solid #ffd700;border-bottom:1px solid #ffd700;
+}
+/* Subtle "TCG" tag for new SV-era Megas */
+.pocket .tcg-only{
+  position:absolute;bottom:3px;left:3px;font-size:7px;font-weight:700;
+  background:rgba(0,0,0,.7);color:#ffd700;padding:1px 4px;border-radius:3px;z-index:2;
+}
+.pocket .owned-mark{
+  position:absolute;bottom:4px;right:4px;width:20px;height:20px;border-radius:50%;
+  background:#3ddc97;color:#000;font-size:12px;font-weight:900;
+  display:none;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.4);
+}
+.pocket.owned .owned-mark{display:flex}
+.pocket .ordered-mark{
+  position:absolute;bottom:4px;right:4px;width:20px;height:20px;border-radius:50%;
+  background:#ffb347;color:#000;font-size:11px;font-weight:900;
+  display:none;align-items:center;justify-content:center;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.4);
+}
+.pocket.ordered .ordered-mark{display:flex}
+/* Diagonal "ORDERED" stripe across pocket */
+.pocket.ordered::after{
+  content:'ORDERED';position:absolute;top:50%;left:-25%;right:-25%;
+  background:#ffb347;color:#1a1a2e;font-size:8px;font-weight:900;letter-spacing:2px;
+  text-align:center;padding:2px 0;transform:rotate(-20deg);z-index:4;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:none;
+}
+.pocket .overlay{
+  position:absolute;inset:0;background:rgba(0,0,0,.65);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  opacity:0;transition:opacity .15s;z-index:3;
+}
+.pocket:hover .overlay{opacity:1}
+.pocket .overlay .pname{font-size:11px;font-weight:700;text-transform:capitalize;color:#fff;text-align:center;padding:0 4px}
+.pocket .overlay a{font-size:10px;color:#5b8cff;text-decoration:none;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:4px}
+.pocket .overlay a:hover{color:#fff;background:#5b8cff}
+.pocket .overlay .toggle-label{font-size:9px;color:#888;margin-top:2px}
+.pocket.empty-slot{cursor:default;border-style:dashed;border-color:#1a2040}
+.pocket.empty-slot:hover{transform:none;box-shadow:none;border-color:#1a2040}
+.pocket.empty-slot .sprite-wrap{background:repeating-linear-gradient(45deg,#0a0e1e,#0a0e1e 6px,#0d1128 6px,#0d1128 12px)}
+.pocket.gen10-slot{border-color:#2a2a40;border-style:dotted}
+.pocket.gen10-slot .sprite-wrap{background:linear-gradient(180deg,#101020,#0e0e1c)}
+.pocket .loading-dots{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.pocket .loading-dots::after{content:'';width:16px;height:16px;border:2px solid #333;border-top-color:#5b8cff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(5,5,20,.85);z-index:50;align-items:flex-start;justify-content:center;padding:60px 16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:#161630;border:1px solid #2a2a55;border-radius:12px;max-width:540px;width:100%;padding:20px}
+.modal h3{margin-bottom:12px}
+.modal input[type=text],.modal input[type=number]{width:100%;background:#0e1124;color:#ddd;border:1px solid #333;border-radius:6px;padding:8px;font-size:13px;margin-bottom:8px;font-family:inherit}
+.modal button{padding:7px 14px;border:none;border-radius:6px;cursor:pointer;font-size:12px;margin-right:6px}
+.modal button.primary{background:#5b8cff;color:#fff}
+.modal button.secondary{background:#333;color:#ccc}
+.modal button.danger{background:#ff4466;color:#fff}
+.results{max-height:340px;overflow-y:auto;margin-top:10px}
+.result-row{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #222;cursor:pointer}
+.result-row:hover{background:#1a1e40}
+.result-row img{width:36px;height:50px;object-fit:cover;border-radius:3px}
+.result-row .info{flex:1;font-size:12px}
+.result-row .info b{display:block;text-transform:capitalize}
+.result-row .info span{color:#666}
+.result-row a{color:#5b8cff;font-size:11px;text-decoration:none}
+.status-bar{text-align:center;padding:8px;font-size:11px;color:#555;background:#12122a;border-top:1px solid #222;position:fixed;bottom:0;left:0;right:0;z-index:10}
+footer{padding:30px 16px 50px;text-align:center;font-size:11px;color:#555}
+footer a{color:#5b8cff}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Russell's Pokédex Binder</h1>
+  <div class="stat">
+    <span style="color:#3ddc97">●</span> <b id="ownedCount">0</b>
+    &nbsp;<span style="color:#ffb347">●</span> <b id="orderedCount">0</b>
+    &nbsp;/ <b id="totalCount">0</b>
+  </div>
+  <div class="progress-wrap"><div class="progress-fill" id="progressBar"></div></div>
+  <input type="text" id="quickSearch" placeholder="Search #/name…" onkeydown="if(event.key==='Enter'){openSearch(this.value)}">
+  <button onclick="openSearch()">Find</button>
+  <button onclick="openVariantModal()">+ Custom</button>
+  <select id="viewMode" onchange="render()">
+    <option value="all">All pages</option>
+    <option value="missing">Missing only</option>
+    <option value="ordered">Ordered only</option>
+    <option value="owned">Owned only</option>
+  </select>
+  <select id="displayMode" onchange="setDisplayMode(this.value)">
+    <option value="card">🃏 TCG Cards</option>
+    <option value="sprite">🎨 Sprites only</option>
+  </select>
+  <button onclick="exportData()">Export JSON</button>
+  <button onclick="document.getElementById('importFile').click()">Import</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+  <button onclick="exportPDF(1)">PDF Binder 1</button>
+  <button onclick="exportPDF(2)">PDF Binder 2</button>
+  <button onclick="openMissingView()" style="background:#7a3c00;border-color:#a85a00">📋 Missing List</button>
+</header>
+
+<main>
+  <div class="tabs" id="binderTabs"></div>
+  <div id="pagesContainer"></div>
+</main>
+
+<!-- Search Modal -->
+<div class="modal-bg" id="searchModalBg" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <h3>Find a Pokémon</h3>
+    <input type="text" id="searchInput" placeholder="Name or Pokédex number…" oninput="doSearch(this.value)" autocomplete="off">
+    <div class="results" id="searchResults"></div>
+    <button class="secondary" onclick="closeModal('searchModalBg')">Close</button>
+  </div>
+</div>
+
+<!-- Custom Variant Modal -->
+<div class="modal-bg" id="variantModalBg" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <h3>Add Custom Variant</h3>
+    <p style="font-size:11px;color:#666;margin-bottom:10px">For forms not already included. Added after the built-in variants.</p>
+    <input type="text" id="vName" placeholder="Name (e.g. Gigantamax Snorlax)">
+    <input type="number" id="vBase" placeholder="Base Pokédex # (optional, for sprite/link)">
+    <input type="text" id="vNote" placeholder="Notes (optional)">
+    <button class="primary" onclick="addVariant()">Add</button>
+    <button class="secondary" onclick="closeModal('variantModalBg')">Close</button>
+    <div id="variantList" style="margin-top:14px"></div>
+  </div>
+</div>
+
+<footer>
+  Click a card to cycle: missing → ordered → owned → missing. Hover for links.<br>
+  Data from <a href="https://pokeapi.co" target="_blank">PokeAPI</a> &amp; <a href="https://pokemontcg.io" target="_blank">Pokémon TCG API</a>.
+  Card lookups via <a href="https://www.thepricedex.com/pokemon/" target="_blank">ThePricedex</a>.
+</footer>
+
+<!-- Missing-list full-screen view -->
+<div id="missingView" style="display:none;position:fixed;inset:0;background:#0c0f1c;z-index:60;overflow-y:auto">
+  <div style="position:sticky;top:0;background:#12122a;border-bottom:1px solid #2a2a55;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;z-index:5">
+    <h2 style="font-size:15px;margin:0">📋 Missing Cards</h2>
+    <span id="missingSummary" style="font-size:12px;color:#8888aa"></span>
+    <input type="text" id="missingFilter" placeholder="Filter by name…" style="background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px;width:160px" oninput="renderMissingList()">
+    <select id="missingGroup" onchange="renderMissingList()" style="background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px">
+      <option value="region">Group by region/section</option>
+      <option value="binder">Group by binder/page</option>
+      <option value="none">No grouping</option>
+    </select>
+    <select id="missingInclude" onchange="renderMissingList()" style="background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px">
+      <option value="missing">Only missing (obtainable)</option>
+      <option value="missing+ordered">Missing + Ordered</option>
+      <option value="missing+nocard">Missing + Cardless Megas</option>
+      <option value="all-incomplete">Everything not owned</option>
+    </select>
+    <button onclick="exportMissingCSV()" style="background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer">⬇ CSV</button>
+    <button onclick="window.print()" style="background:#1e1e40;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer">🖨 Print</button>
+    <button onclick="closeMissingView()" style="background:#5b8cff;border:none;color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;margin-left:auto">✕ Close</button>
+  </div>
+  <div id="missingContent" style="padding:16px;max-width:1400px;margin:0 auto"></div>
+</div>
+
+<style>
+.missing-group{margin-bottom:24px}
+.missing-group h3{
+  font-size:13px;color:#8899bb;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  border-bottom:1px solid #2a3560;padding-bottom:6px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.missing-group h3 .count{color:#556688;font-size:11px;font-weight:500}
+.missing-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.missing-card{
+  background:#161630;border:1px solid #2a2a55;border-radius:8px;padding:8px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  position:relative;transition:.15s;
+}
+.missing-card.ordered{border-color:#ffb347;background:#241a0d}
+.missing-card.nocard{border-style:dashed;border-color:#665a30;opacity:.65}
+.missing-card.nocard .thumb img{filter:grayscale(.7)}
+.missing-card .thumb{
+  width:90px;height:90px;display:flex;align-items:center;justify-content:center;
+  background:#0a0e1e;border-radius:6px;overflow:hidden;
+}
+.missing-card .thumb img{max-width:100%;max-height:100%;image-rendering:pixelated}
+.missing-card .num{font-size:10px;color:#8899bb;font-weight:600}
+.missing-card .name{font-size:11px;text-align:center;text-transform:capitalize;line-height:1.2;font-weight:600}
+.missing-card .loc{font-size:9px;color:#666}
+.missing-card .region{font-size:8px;font-weight:700;padding:1px 4px;border-radius:3px;color:#000}
+.missing-card .actions{display:flex;gap:3px;margin-top:2px;width:100%}
+.missing-card .actions button,.missing-card .actions a{
+  flex:1;font-size:9px;padding:3px 4px;border:none;border-radius:3px;cursor:pointer;
+  text-align:center;text-decoration:none;color:#fff;background:#333;
+}
+.missing-card .actions .b-order{background:#a06820}
+.missing-card .actions .b-order:hover{background:#ffb347;color:#000}
+.missing-card .actions .b-own{background:#1e6a4a}
+.missing-card .actions .b-own:hover{background:#3ddc97;color:#000}
+.missing-card .actions .b-link{background:#2c3a6a}
+.missing-card .actions .b-link:hover{background:#5b8cff}
+.missing-card.ordered .actions .b-order{display:none}
+.missing-empty{text-align:center;padding:60px 20px;color:#5b8cff;font-size:18px}
+.missing-empty .sub{color:#666;font-size:13px;margin-top:8px}
+@media print {
+  header,.tabs,.status-bar,footer,#missingView > div:first-child{display:none!important}
+  #missingView{position:static!important;background:#fff!important;color:#000!important}
+  .missing-card{background:#fff!important;border-color:#ccc!important;color:#000!important;break-inside:avoid;page-break-inside:avoid}
+  .missing-card .num,.missing-card .loc{color:#666!important}
+  .missing-card .actions{display:none!important}
+  .missing-group h3{color:#000!important;border-color:#ccc!important}
+}
+</style>
+
+<div class="status-bar" id="statusBar">Loading…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script>
+// ─── Constants ───
+const POCKETS = 12, PAGES = 60, PER_BINDER = POCKETS * PAGES; // 720
+const TOTAL_SLOTS = PER_BINDER * 2; // 1440
+const DEX_MAX = 1025; // Gen 1–9
+const STORAGE    = 'russellPokedexBinder_v3';
+const CACHE_PKMN = 'pokemonNameCache_v2';
+const CACHE_CARD = 'cardImageCache_v2';
+// Section boundaries are computed AFTER BUILTIN_VARIANTS is declared (see below)
+
+// ─── Built-in Regional Variants & Megas ───
+const BUILTIN_VARIANTS = [
+  // ── Alolan Forms (18) ──
+  {name:'Alolan Rattata',base:19,region:'Alolan'},
+  {name:'Alolan Raticate',base:20,region:'Alolan'},
+  {name:'Alolan Raichu',base:26,region:'Alolan'},
+  {name:'Alolan Sandshrew',base:27,region:'Alolan'},
+  {name:'Alolan Sandslash',base:28,region:'Alolan'},
+  {name:'Alolan Vulpix',base:37,region:'Alolan'},
+  {name:'Alolan Ninetales',base:38,region:'Alolan'},
+  {name:'Alolan Diglett',base:50,region:'Alolan'},
+  {name:'Alolan Dugtrio',base:51,region:'Alolan'},
+  {name:'Alolan Meowth',base:52,region:'Alolan'},
+  {name:'Alolan Persian',base:53,region:'Alolan'},
+  {name:'Alolan Geodude',base:74,region:'Alolan'},
+  {name:'Alolan Graveler',base:75,region:'Alolan'},
+  {name:'Alolan Golem',base:76,region:'Alolan'},
+  {name:'Alolan Grimer',base:88,region:'Alolan'},
+  {name:'Alolan Muk',base:89,region:'Alolan'},
+  {name:'Alolan Exeggutor',base:103,region:'Alolan'},
+  {name:'Alolan Marowak',base:105,region:'Alolan'},
+
+  // ── Galarian Forms (19) ──
+  {name:'Galarian Meowth',base:52,region:'Galarian'},
+  {name:'Galarian Ponyta',base:77,region:'Galarian'},
+  {name:'Galarian Rapidash',base:78,region:'Galarian'},
+  {name:'Galarian Slowpoke',base:79,region:'Galarian'},
+  {name:'Galarian Slowbro',base:80,region:'Galarian'},
+  {name:"Galarian Farfetch'd",base:83,region:'Galarian'},
+  {name:'Galarian Weezing',base:110,region:'Galarian'},
+  {name:'Galarian Mr. Mime',base:122,region:'Galarian'},
+  {name:'Galarian Articuno',base:144,region:'Galarian'},
+  {name:'Galarian Zapdos',base:145,region:'Galarian'},
+  {name:'Galarian Moltres',base:146,region:'Galarian'},
+  {name:'Galarian Slowking',base:199,region:'Galarian'},
+  {name:'Galarian Corsola',base:222,region:'Galarian'},
+  {name:'Galarian Zigzagoon',base:263,region:'Galarian'},
+  {name:'Galarian Linoone',base:264,region:'Galarian'},
+  {name:'Galarian Darumaka',base:554,region:'Galarian'},
+  {name:'Galarian Darmanitan',base:555,region:'Galarian'},
+  {name:'Galarian Yamask',base:562,region:'Galarian'},
+  {name:'Galarian Stunfisk',base:618,region:'Galarian'},
+
+  // ── Hisuian Forms (16) ──
+  {name:'Hisuian Growlithe',base:58,region:'Hisuian'},
+  {name:'Hisuian Arcanine',base:59,region:'Hisuian'},
+  {name:'Hisuian Voltorb',base:100,region:'Hisuian'},
+  {name:'Hisuian Electrode',base:101,region:'Hisuian'},
+  {name:'Hisuian Typhlosion',base:157,region:'Hisuian'},
+  {name:'Hisuian Qwilfish',base:211,region:'Hisuian'},
+  {name:'Hisuian Sneasel',base:215,region:'Hisuian'},
+  {name:'Hisuian Samurott',base:503,region:'Hisuian'},
+  {name:'Hisuian Lilligant',base:549,region:'Hisuian'},
+  {name:'Hisuian Zorua',base:570,region:'Hisuian'},
+  {name:'Hisuian Zoroark',base:571,region:'Hisuian'},
+  {name:'Hisuian Braviary',base:628,region:'Hisuian'},
+  {name:'Hisuian Sliggoo',base:705,region:'Hisuian'},
+  {name:'Hisuian Goodra',base:706,region:'Hisuian'},
+  {name:'Hisuian Avalugg',base:713,region:'Hisuian'},
+  {name:'Hisuian Decidueye',base:724,region:'Hisuian'},
+
+  // ── Paldean Forms (4) ──
+  {name:'Paldean Tauros (Combat)',base:128,region:'Paldean'},
+  {name:'Paldean Tauros (Blaze)',base:128,region:'Paldean'},
+  {name:'Paldean Tauros (Aqua)',base:128,region:'Paldean'},
+  {name:'Paldean Wooper',base:194,region:'Paldean'},
+
+  // ── Mega Evolutions (60: 48 game forms + 12 new TCG-only from SV: Mega Evolution era) ──
+  // noCard:true = Mega exists in games but has NO TCG card ever printed
+  {name:'Mega Venusaur',base:3,region:'Mega'},
+  {name:'Mega Charizard X',base:6,region:'Mega'},
+  {name:'Mega Charizard Y',base:6,region:'Mega'},
+  {name:'Mega Blastoise',base:9,region:'Mega'},
+  {name:'Mega Beedrill',base:15,region:'Mega'},
+  {name:'Mega Pidgeot',base:18,region:'Mega'},
+  {name:'Mega Clefable',base:36,region:'Mega',tcgOnly:true},
+  {name:'Mega Alakazam',base:65,region:'Mega'},
+  {name:'Mega Slowbro',base:80,region:'Mega'},
+  {name:'Mega Gengar',base:94,region:'Mega'},
+  {name:'Mega Kangaskhan',base:115,region:'Mega'},
+  {name:'Mega Starmie',base:121,region:'Mega',tcgOnly:true},
+  {name:'Mega Pinsir',base:127,region:'Mega',noCard:true},
+  {name:'Mega Gyarados',base:130,region:'Mega'},
+  {name:'Mega Aerodactyl',base:142,region:'Mega'},
+  {name:'Mega Dragonite',base:149,region:'Mega',tcgOnly:true},
+  {name:'Mega Mewtwo X',base:150,region:'Mega'},
+  {name:'Mega Mewtwo Y',base:150,region:'Mega'},
+  {name:'Mega Meganium',base:154,region:'Mega',tcgOnly:true},
+  {name:'Mega Feraligatr',base:160,region:'Mega',tcgOnly:true},
+  {name:'Mega Ampharos',base:181,region:'Mega'},
+  {name:'Mega Steelix',base:208,region:'Mega'},
+  {name:'Mega Scizor',base:212,region:'Mega'},
+  {name:'Mega Heracross',base:214,region:'Mega'},
+  {name:'Mega Skarmory',base:227,region:'Mega',tcgOnly:true},
+  {name:'Mega Houndoom',base:229,region:'Mega'},
+  {name:'Mega Tyranitar',base:248,region:'Mega'},
+  {name:'Mega Sceptile',base:254,region:'Mega'},
+  {name:'Mega Blaziken',base:257,region:'Mega'},
+  {name:'Mega Swampert',base:260,region:'Mega'},
+  {name:'Mega Gardevoir',base:282,region:'Mega'},
+  {name:'Mega Sableye',base:302,region:'Mega',noCard:true},
+  {name:'Mega Mawile',base:303,region:'Mega'},
+  {name:'Mega Aggron',base:306,region:'Mega'},
+  {name:'Mega Medicham',base:308,region:'Mega',noCard:true},
+  {name:'Mega Manectric',base:310,region:'Mega'},
+  {name:'Mega Sharpedo',base:319,region:'Mega'},
+  {name:'Mega Camerupt',base:323,region:'Mega'},
+  {name:'Mega Altaria',base:334,region:'Mega'},
+  {name:'Mega Banette',base:354,region:'Mega',noCard:true},
+  {name:'Mega Absol',base:359,region:'Mega'},
+  {name:'Mega Glalie',base:362,region:'Mega'},
+  {name:'Mega Salamence',base:373,region:'Mega'},
+  {name:'Mega Metagross',base:376,region:'Mega'},
+  {name:'Mega Latias',base:380,region:'Mega'},
+  {name:'Mega Latios',base:381,region:'Mega'},
+  {name:'Mega Rayquaza',base:384,region:'Mega'},
+  {name:'Mega Lopunny',base:428,region:'Mega'},
+  {name:'Mega Garchomp',base:445,region:'Mega'},
+  {name:'Mega Lucario',base:448,region:'Mega'},
+  {name:'Mega Abomasnow',base:460,region:'Mega'},
+  {name:'Mega Gallade',base:475,region:'Mega'},
+  {name:'Mega Froslass',base:478,region:'Mega',tcgOnly:true},
+  {name:'Mega Emboar',base:500,region:'Mega',tcgOnly:true},
+  {name:'Mega Audino',base:531,region:'Mega'},
+  {name:'Mega Scrafty',base:560,region:'Mega',tcgOnly:true},
+  {name:'Mega Eelektross',base:604,region:'Mega',tcgOnly:true},
+  {name:'Mega Greninja',base:658,region:'Mega',tcgOnly:true,note:'Chaos Rising'},
+  {name:'Mega Pyroar',base:668,region:'Mega',tcgOnly:true,note:'Chaos Rising'},
+  {name:'Mega Floette',base:670,region:'Mega',tcgOnly:true,note:'Chaos Rising'},
+  {name:'Mega Dragalge',base:691,region:'Mega',tcgOnly:true,note:'Chaos Rising'},
+  {name:'Mega Hawlucha',base:701,region:'Mega',tcgOnly:true},
+  {name:'Mega Zygarde',base:718,region:'Mega',tcgOnly:true},
+  {name:'Mega Diancie',base:719,region:'Mega'},
+
+  // ── Primal Reversions (2) ── listed separately from Megas
+  {name:'Primal Kyogre',base:382,region:'Primal'},
+  {name:'Primal Groudon',base:383,region:'Primal'},
+];
+
+// ─── Section boundaries (each section starts on a page boundary) ───
+const VARIANTS_START = Math.ceil(DEX_MAX / POCKETS) * POCKETS;            // 1032
+const BUILTIN_END    = VARIANTS_START + BUILTIN_VARIANTS.length;          // 1137
+const CUSTOM_START   = Math.ceil(BUILTIN_END / POCKETS) * POCKETS;        // 1140
+const GEN10_RESERVE  = 180;                                                // 15 pages
+const GEN10_START    = TOTAL_SLOTS - GEN10_RESERVE;                        // 1260
+const CUSTOM_MAX     = GEN10_START - CUSTOM_START;                         // 120
+
+// ─── State ───
+let pokemon = [];          // [{id,name}]
+let cardImages = {};       // {dexId: imageUrl}
+let state = { status:{}, variants:[] }; // status[key] = 'owned'|'ordered'
+let currentBinder = 1;
+let fetchingPages = new Set();
+
+// ─── Status helpers ───
+function getStatus(key){return state.status[key]||null}
+function setStatusForKey(key,val){
+  if(val) state.status[key]=val; else delete state.status[key];
+  saveState();
+}
+// Click cycles: missing → ordered → owned → missing
+function cycleStatus(key){
+  const cur=getStatus(key);
+  if(cur==='owned') setStatusForKey(key,null);
+  else if(cur==='ordered') setStatusForKey(key,'owned');
+  else setStatusForKey(key,'ordered');
+  render();
+}
+
+// ─── Persistence ───
+function loadState(){
+  try{
+    const s=localStorage.getItem(STORAGE);
+    if(s){
+      const parsed=JSON.parse(s);
+      // Migrate from old `owned` boolean map to new `status` map
+      if(parsed.owned && !parsed.status){
+        parsed.status={};
+        for(const k in parsed.owned){if(parsed.owned[k])parsed.status[k]='owned'}
+        delete parsed.owned;
+      }
+      state=Object.assign({status:{},variants:[]},parsed);
+    }
+  }catch(e){}
+}
+function saveState(){localStorage.setItem(STORAGE,JSON.stringify(state))}
+function loadCardCache(){try{const c=localStorage.getItem(CACHE_CARD);if(c)cardImages=JSON.parse(c)}catch(e){}}
+function saveCardCache(){localStorage.setItem(CACHE_CARD,JSON.stringify(cardImages))}
+
+// ─── Load Pokémon names ───
+async function loadPokemon(){
+  const cached = localStorage.getItem(CACHE_PKMN);
+  if(cached){pokemon=JSON.parse(cached);return}
+  setStatus('Loading Pokémon data…');
+  const res = await fetch(`https://pokeapi.co/api/v2/pokemon-species?limit=${DEX_MAX}`);
+  const data = await res.json();
+  pokemon = data.results.map((p,i)=>({id:i+1,name:p.name.replace(/-/g,' ')}));
+  localStorage.setItem(CACHE_PKMN,JSON.stringify(pokemon));
+}
+
+// ─── Load card images from Pokémon TCG API ───
+async function fetchCardImagesForRange(startDex, endDex){
+  const missing = [];
+  for(let d=startDex;d<=endDex;d++){if(!cardImages[d])missing.push(d)}
+  if(!missing.length) return;
+  const batches = [];
+  for(let i=0;i<missing.length;i+=20) batches.push(missing.slice(i,i+20));
+  for(const batch of batches){
+    const q = batch.map(d=>`nationalPokedexNumbers:${d}`).join(' OR ');
+    const url = `https://api.pokemontcg.io/v2/cards?q=(${encodeURIComponent(q)})&orderBy=set.releaseDate&pageSize=250&select=id,name,nationalPokedexNumbers,images`;
+    try{
+      const res = await fetch(url);
+      if(!res.ok) continue;
+      const data = await res.json();
+      const seen = new Set();
+      for(const card of (data.data||[])){
+        for(const dn of (card.nationalPokedexNumbers||[])){
+          if(dn>=startDex && dn<=endDex && !seen.has(dn) && !cardImages[dn]){
+            cardImages[dn] = card.images?.small || card.images?.large || '';
+            seen.add(dn);
+          }
+        }
+      }
+    }catch(e){console.warn('TCG API error',e)}
+    await new Promise(r=>setTimeout(r,200));
+  }
+  saveCardCache();
+}
+
+// ─── Slot mapping ───
+// Slot layout (1440 total — each section starts on a page boundary):
+//   0..1024            = National Dex #1–1025         (Gen 1–9, 86 pages)
+//   1025..VARIANTS_START-1  = padding                  (so variants start fresh)
+//   VARIANTS_START..BUILTIN_END-1  = Built-in variants (105 entries, 9 pages)
+//   BUILTIN_END..CUSTOM_START-1    = padding
+//   CUSTOM_START..GEN10_START-1    = User-added custom (120 slots, 10 pages)
+//   GEN10_START..1439              = Gen 10 reserved   (180 slots = 15 pages)
+
+function slotToLoc(slot){
+  const binder = Math.floor(slot/PER_BINDER)+1;
+  const rem = slot%PER_BINDER;
+  return {binder, page:Math.floor(rem/POCKETS)+1, pocket:(rem%POCKETS)+1};
+}
+
+function entryForSlot(slot){
+  // National Dex
+  if(slot < DEX_MAX){
+    const p = pokemon[slot];
+    return p ? {type:'dex', id:p.id, name:p.name, key:`dex:${p.id}`} : null;
+  }
+  // Padding before Variants section
+  if(slot < VARIANTS_START){
+    return {type:'pad', section:'pre-variants'};
+  }
+  // Built-in regional/Mega variants
+  if(slot < BUILTIN_END){
+    const idx = slot - VARIANTS_START;
+    const bv = BUILTIN_VARIANTS[idx];
+    return {type:'builtin', idx, name:bv.name, base:bv.base, region:bv.region,
+            noCard:bv.noCard||false, tcgOnly:bv.tcgOnly||false,
+            note:bv.note||'', key:`bv:${bv.name}`};
+  }
+  // Padding before Custom section
+  if(slot < CUSTOM_START){
+    return {type:'pad', section:'pre-custom'};
+  }
+  // User-added custom variants
+  if(slot < GEN10_START){
+    const idx = slot - CUSTOM_START;
+    if(idx < state.variants.length){
+      const v = state.variants[idx];
+      return {type:'custom', idx, name:v.name, base:v.base, note:v.note, key:`cv:${idx}`};
+    }
+    return {type:'empty', idx};
+  }
+  // Gen 10 reserved (at the very end)
+  const gen10num = slot - GEN10_START + 1;
+  return {type:'gen10', slotNum:gen10num, key:`gen10:${gen10num}`};
+}
+
+function spriteUrl(id){return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`}
+function pricedexUrl(id){return `https://www.thepricedex.com/pokemon/${id}`}
+
+function sectionForSlot(slot){
+  if(slot < DEX_MAX) return 'dex';
+  if(slot < VARIANTS_START) return 'pad-variants';
+  if(slot < BUILTIN_END) return 'builtin';
+  if(slot < CUSTOM_START) return 'pad-custom';
+  if(slot < GEN10_START) return 'custom';
+  return 'gen10';
+}
+
+// ─── Render ───
+function renderTabs(){
+  const el=document.getElementById('binderTabs');
+  el.innerHTML='';
+  [1,2].forEach(b=>{
+    const btn=document.createElement('button');
+    btn.textContent=`Binder ${b}`;
+    btn.className=b===currentBinder?'active':'';
+    btn.onclick=()=>{currentBinder=b;render();window.scrollTo(0,0)};
+    el.appendChild(btn);
+  });
+}
+
+function render(){
+  renderTabs();
+  const container=document.getElementById('pagesContainer');
+  container.innerHTML='';
+  const mode=document.getElementById('viewMode').value;
+  const startSlot=(currentBinder-1)*PER_BINDER;
+  let lastSection = null;
+
+  // Map pad sections to the upcoming section's label so the divider appears once
+  const sectionLabel = {
+    dex:'National Pokédex (Gen 1–9)',
+    builtin:'Regional Variants & Mega Evolutions',
+    custom:'Custom Variants',
+    gen10:'Gen 10 — Reserved Slots',
+  };
+  const collapseSection = s => s==='pad-variants' ? 'builtin'
+                            : s==='pad-custom'   ? 'custom'
+                            : s;
+
+  for(let p=0;p<PAGES;p++){
+    const firstSlot=startSlot+p*POCKETS;
+    const sec = collapseSection(sectionForSlot(firstSlot));
+
+    if(sec !== lastSection){
+      lastSection = sec;
+      const divider = document.createElement('div');
+      divider.className='section-divider';
+      divider.textContent = sectionLabel[sec] || '';
+      container.appendChild(divider);
+    }
+
+    // Filter check
+    if(mode!=='all'){
+      let hasMatch=false;
+      for(let i=0;i<POCKETS;i++){
+        const e=entryForSlot(firstSlot+i);
+        if(!e||e.type==='empty'||e.type==='gen10'||e.type==='pad') continue;
+        const st=getStatus(e.key);
+        if(mode==='owned'&&st==='owned') hasMatch=true;
+        if(mode==='ordered'&&st==='ordered') hasMatch=true;
+        if(mode==='missing'&&!st) hasMatch=true;
+      }
+      if(!hasMatch) continue;
+    }
+
+    const pageDiv=document.createElement('div');
+    pageDiv.className='binder-page';
+    pageDiv.dataset.pageStart=firstSlot;
+
+    const first=entryForSlot(firstSlot);
+    const last=entryForSlot(firstSlot+POCKETS-1);
+    let rangeText = getRangeText(first, last);
+
+    const label=document.createElement('div');
+    label.className='page-label';
+    label.innerHTML=`<h2>Binder ${currentBinder} · Page ${p+1}</h2><div class="range">${rangeText}</div>`;
+    pageDiv.appendChild(label);
+
+    const grid=document.createElement('div');
+    grid.className='card-grid';
+    for(let i=0;i<POCKETS;i++) grid.appendChild(buildPocket(firstSlot+i));
+    pageDiv.appendChild(grid);
+    container.appendChild(pageDiv);
+  }
+  updateStats();
+  observePages();
+  setStatus('Ready');
+}
+
+function getRangeText(first, last){
+  if(!first) return '';
+  if(first.type==='dex'&&last&&last.type==='dex')
+    return `#${String(first.id).padStart(4,'0')} – #${String(last.id).padStart(4,'0')}`;
+  if(first.type==='dex') return `#${String(first.id).padStart(4,'0')} →`;
+  if(first.type==='gen10') return 'Gen 10 Reserved';
+  if(first.type==='builtin'){
+    if(last && last.type==='builtin' && last.region && last.region!==first.region)
+      return `${first.region} → ${last.region}`;
+    return `${first.region || 'Variants'}`;
+  }
+  if(first.type==='custom'||first.type==='empty') return 'Custom Variants';
+  if(first.type==='pad') return first.section==='pre-variants' ? '→ Variants' : '→ Custom';
+  return '';
+}
+
+const REGION_BADGE = {
+  Alolan:'badge-alolan', Galarian:'badge-galarian',
+  Hisuian:'badge-hisuian', Paldean:'badge-paldean',
+  Mega:'badge-mega', Primal:'badge-primal'
+};
+
+function buildPocket(slot){
+  const div=document.createElement('div');
+  div.className='pocket';
+  const e=entryForSlot(slot);
+
+  if(!e||e.type==='empty'){
+    div.classList.add('empty-slot');
+    div.innerHTML=`<div class="sprite-wrap"><span class="sprite-name" style="color:#334">empty</span></div>`;
+    div.onclick=()=>openVariantModal();
+    return div;
+  }
+
+  if(e.type==='pad'){
+    div.classList.add('empty-slot');
+    div.style.opacity='0.25';
+    div.innerHTML=`<div class="sprite-wrap"><span class="sprite-name" style="color:#223;font-size:8px">— page break —</span></div>`;
+    return div;
+  }
+
+  if(e.type==='gen10'){
+    div.classList.add('gen10-slot');
+    div.innerHTML=`
+      <div class="dex-badge" style="color:#555">#${String(DEX_MAX+e.slotNum).padStart(4,'0')}</div>
+      <span class="type-badge badge-gen10">GEN 10</span>
+      <div class="sprite-wrap">
+        <span class="sprite-name" style="color:#445;font-size:9px">Reserved<br>#${DEX_MAX+e.slotNum}</span>
+      </div>`;
+    return div;
+  }
+
+  const st=getStatus(e.key);
+  if(st==='owned') div.classList.add('owned');
+  else if(st==='ordered') div.classList.add('ordered');
+  if(e.noCard) div.classList.add('nocard');
+
+  const dexId = e.type==='dex'?e.id:(e.base||null);
+  const cardImg = dexId?cardImages[dexId]:null;
+  const sprite = dexId?spriteUrl(dexId):'';
+  const link = dexId?pricedexUrl(dexId):'https://www.thepricedex.com/pokemon/';
+
+  let num, regionBadge='';
+  if(e.type==='dex'){
+    num='#'+String(e.id).padStart(4,'0');
+  } else {
+    num = dexId?'#'+String(dexId).padStart(4,'0'):'';
+    const region = e.region || '';
+    if(REGION_BADGE[region]){
+      regionBadge=`<span class="type-badge ${REGION_BADGE[region]}">${region.toUpperCase()}</span>`;
+    }
+  }
+
+  const nextLabel = st==='owned' ? 'Click → mark missing'
+                  : st==='ordered' ? 'Click → mark owned'
+                  : 'Click → mark ordered';
+
+  div.innerHTML=`
+    <div class="dex-badge">${num}</div>
+    ${regionBadge}
+    ${cardImg?`<img class="card-img loaded" src="${cardImg}" loading="lazy" alt="${e.name}">`
+             :`<img class="card-img" data-dex="${dexId||''}" loading="lazy" alt="${e.name}">`}
+    <div class="sprite-wrap ${cardImg?'hidden':''}">
+      ${sprite?`<img src="${sprite}" loading="lazy" alt="">`:``}
+      <span class="sprite-name">${e.name}</span>
+    </div>
+    <div class="loading-dots" ${cardImg?'style="display:none"':''}></div>
+    <div class="overlay">
+      <div class="pname">${e.name}${e.note?'<br><span style="font-size:9px;color:#aaa">'+e.note+'</span>':''}${e.noCard?'<br><span style="font-size:9px;color:#ffd700">⚠ No TCG card printed</span>':''}${e.tcgOnly?'<br><span style="font-size:9px;color:#ffd700">TCG-only (no game form)</span>':''}</div>
+      <a href="${link}" target="_blank" onclick="event.stopPropagation()">View all cards</a>
+      <span class="toggle-label">${nextLabel}</span>
+    </div>
+    ${e.tcgOnly?'<div class="tcg-only">TCG</div>':''}
+    <div class="owned-mark">✓</div>
+    <div class="ordered-mark">📦</div>
+  `;
+  div.onclick=()=>cycleStatus(e.key);
+  return div;
+}
+
+function updateStats(){
+  const total=DEX_MAX + BUILTIN_VARIANTS.length + state.variants.length;
+  let owned=0, ordered=0;
+  for(const k in state.status){
+    if(state.status[k]==='owned') owned++;
+    else if(state.status[k]==='ordered') ordered++;
+  }
+  document.getElementById('ownedCount').textContent=owned;
+  document.getElementById('orderedCount').textContent=ordered;
+  document.getElementById('totalCount').textContent=total;
+  // Two-tone progress bar: green for owned + amber for ordered
+  const bar=document.getElementById('progressBar');
+  const ownedPct=total?(owned/total*100):0;
+  const orderedPct=total?(ordered/total*100):0;
+  bar.style.width=(ownedPct+orderedPct).toFixed(2)+'%';
+  bar.style.background=`linear-gradient(90deg,#3ddc97 0%,#3ddc97 ${ownedPct/(ownedPct+orderedPct||1)*100}%,#ffb347 ${ownedPct/(ownedPct+orderedPct||1)*100}%,#ffb347 100%)`;
+}
+
+// ─── Lazy-load card images ───
+let pageObserver;
+function observePages(){
+  if(pageObserver) pageObserver.disconnect();
+  pageObserver=new IntersectionObserver((entries)=>{
+    entries.forEach(async entry=>{
+      if(!entry.isIntersecting) return;
+      await loadCardsForPage(parseInt(entry.target.dataset.pageStart));
+    });
+  },{rootMargin:'400px'});
+  document.querySelectorAll('.binder-page').forEach(p=>pageObserver.observe(p));
+}
+
+async function loadCardsForPage(startSlot){
+  if(fetchingPages.has(startSlot)) return;
+  const needed=[];
+  for(let i=0;i<POCKETS;i++){
+    const e=entryForSlot(startSlot+i);
+    if(!e) continue;
+    const dexId=e.type==='dex'?e.id:(e.base||null);
+    if(dexId&&!cardImages[dexId]) needed.push(dexId);
+  }
+  if(!needed.length) return;
+  fetchingPages.add(startSlot);
+  const lo=Math.min(...needed), hi=Math.max(...needed);
+  setStatus(`Loading card images #${lo}–#${hi}…`);
+  await fetchCardImagesForRange(lo,hi);
+  fetchingPages.delete(startSlot);
+  const page=document.querySelector(`.binder-page[data-page-start="${startSlot}"]`);
+  if(!page) return;
+  page.querySelectorAll('.pocket').forEach(pocket=>{
+    const img=pocket.querySelector('.card-img');
+    if(!img) return;
+    const dex=img.dataset.dex;
+    if(dex&&cardImages[dex]){
+      img.src=cardImages[dex];
+      img.classList.add('loaded');
+      const sw=pocket.querySelector('.sprite-wrap');if(sw)sw.classList.add('hidden');
+      const ld=pocket.querySelector('.loading-dots');if(ld)ld.style.display='none';
+    }
+  });
+  setStatus('Ready');
+}
+
+// ─── Search ───
+function openSearch(prefill){
+  document.getElementById('searchModalBg').classList.add('open');
+  const inp=document.getElementById('searchInput');
+  if(prefill){inp.value=prefill;doSearch(prefill)}
+  setTimeout(()=>inp.focus(),50);
+}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+function doSearch(q){
+  const el=document.getElementById('searchResults');el.innerHTML='';
+  if(!q||!q.trim()) return;
+  q=q.toLowerCase().trim();
+  const matches=[];
+  // Dex
+  pokemon.forEach(p=>{
+    if(p.name.includes(q)||String(p.id)===q||String(p.id).padStart(4,'0')===q)
+      matches.push({type:'dex',id:p.id,name:p.name,slot:p.id-1});
+  });
+  // Built-in variants
+  BUILTIN_VARIANTS.forEach((bv,i)=>{
+    if(bv.name.toLowerCase().includes(q))
+      matches.push({type:'builtin',name:bv.name,base:bv.base,region:bv.region,slot:VARIANTS_START+i});
+  });
+  // Custom variants
+  state.variants.forEach((v,i)=>{
+    if(v.name.toLowerCase().includes(q))
+      matches.push({type:'custom',name:v.name,base:v.base,slot:CUSTOM_START+i});
+  });
+
+  matches.slice(0,40).forEach(m=>{
+    const loc=slotToLoc(m.slot);
+    const dexId=m.type==='dex'?m.id:(m.base||null);
+    const img=dexId?(cardImages[dexId]||spriteUrl(dexId)):'';
+    const link=dexId?pricedexUrl(dexId):'#';
+    const regionTag=m.region?` <span style="font-size:10px;color:#888">[${m.region}]</span>`:'';
+    const row=document.createElement('div');
+    row.className='result-row';
+    row.innerHTML=`
+      ${img?`<img src="${img}">`:'<div style="width:36px"></div>'}
+      <div class="info">
+        <b>${m.type==='dex'?'#'+String(m.id).padStart(4,'0')+' ':''}${m.name}${regionTag}</b>
+        <span>Binder ${loc.binder} · Page ${loc.page} · Pocket ${loc.pocket}</span>
+      </div>
+      <a href="${link}" target="_blank" onclick="event.stopPropagation()">cards →</a>
+    `;
+    row.onclick=()=>{
+      currentBinder=loc.binder;
+      closeModal('searchModalBg');
+      render();
+      setTimeout(()=>{
+        for(const pg of document.querySelectorAll('.binder-page')){
+          const ps=parseInt(pg.dataset.pageStart);
+          if(Math.floor(ps/POCKETS)===Math.floor(m.slot/POCKETS)){
+            pg.scrollIntoView({behavior:'smooth',block:'center'});
+            const pockets=pg.querySelectorAll('.pocket');
+            const pi=m.slot%POCKETS;
+            if(pockets[pi]){
+              pockets[pi].style.outline='3px solid #ffd700';
+              setTimeout(()=>pockets[pi].style.outline='',2000);
+            }
+            break;
+          }
+        }
+      },100);
+    };
+    el.appendChild(row);
+  });
+  if(!matches.length) el.innerHTML='<div style="padding:12px;color:#555">No matches</div>';
+}
+
+// ─── Custom Variants ───
+function openVariantModal(){
+  document.getElementById('variantModalBg').classList.add('open');
+  renderVariantList();
+}
+function addVariant(){
+  const name=document.getElementById('vName').value.trim();
+  if(!name) return;
+  if(state.variants.length >= CUSTOM_MAX){alert(`All custom slots full (${CUSTOM_MAX} max).`);return}
+  const base=parseInt(document.getElementById('vBase').value)||null;
+  const note=document.getElementById('vNote').value.trim();
+  state.variants.push({name,base,note});
+  saveState();
+  document.getElementById('vName').value='';
+  document.getElementById('vBase').value='';
+  document.getElementById('vNote').value='';
+  renderVariantList();render();
+}
+function removeVariant(idx){
+  if(!confirm('Remove this custom variant?')) return;
+  state.variants.splice(idx,1);
+  const newStatus={};
+  for(const k in state.status){
+    if(k.startsWith('cv:')){
+      const i=parseInt(k.slice(3));
+      if(i===idx) continue;
+      if(i>idx) newStatus['cv:'+(i-1)]=state.status[k];
+      else newStatus[k]=state.status[k];
+    } else newStatus[k]=state.status[k];
+  }
+  state.status=newStatus;
+  saveState();renderVariantList();render();
+}
+function renderVariantList(){
+  const el=document.getElementById('variantList');
+  if(!state.variants.length){el.innerHTML='<div style="color:#555;font-size:11px">No custom variants yet.</div>';return}
+  el.innerHTML=state.variants.map((v,i)=>{
+    const slot=CUSTOM_START+i;
+    const loc=slotToLoc(slot);
+    return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #222;font-size:11px">
+      <span><b>C-${i+1}</b> ${v.name}${v.note?' – '+v.note:''}</span>
+      <span style="color:#666">B${loc.binder} P${loc.page} K${loc.pocket}
+        <button class="danger" style="font-size:10px;padding:1px 5px;margin-left:4px" onclick="removeVariant(${i})">×</button>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+// ─── Import / Export ───
+function exportData(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`pokedex-binder-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+}
+function importData(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const d=JSON.parse(e.target.result);
+      let status=d.status||{};
+      if(d.owned && !d.status){
+        for(const k in d.owned){if(d.owned[k]) status[k]='owned'}
+      }
+      state={status,variants:d.variants||[]};
+      saveState();render();alert('Imported!');
+    }catch(err){alert('Bad file: '+err.message)}
+  };
+  r.readAsText(file);
+}
+
+// ─── PDF Export ───
+async function exportPDF(binderNum){
+  const { jsPDF } = window.jspdf;
+  if(!jsPDF){alert('PDF library not loaded yet.');return}
+  const useSprites = document.body.classList.contains('sprite-mode');
+  setStatus(`Preparing PDF for Binder ${binderNum} (${useSprites?'sprites':'cards'})…`);
+  const startSlot=(binderNum-1)*PER_BINDER;
+  if(!useSprites){
+    const allDex=[];
+    for(let i=0;i<PER_BINDER;i++){
+      const e=entryForSlot(startSlot+i);
+      if(!e||e.type==='empty'||e.type==='gen10'||e.type==='pad') continue;
+      const dexId=e.type==='dex'?e.id:(e.base||null);
+      if(dexId&&!cardImages[dexId]) allDex.push(dexId);
+    }
+    if(allDex.length){
+      setStatus(`Fetching ${allDex.length} card images for PDF…`);
+      await fetchCardImagesForRange(Math.min(...allDex),Math.max(...allDex));
+    }
+  }
+  setStatus('Rendering PDF pages…');
+  await new Promise(r=>setTimeout(r,50));
+
+  const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
+  const pw=215.9,ph=279.4,margin=12;
+  const cols=4,rows=3,gapX=4,gapY=4;
+  const usableW=pw-margin*2,usableH=ph-margin*2-14;
+  const cardW=(usableW-gapX*(cols-1))/cols;
+  const cardH=(usableH-gapY*(rows-1))/rows;
+  const cardAspect=63/88;
+  let cw,ch;
+  if(cardW/cardH>cardAspect){ch=cardH;cw=ch*cardAspect}else{cw=cardW;ch=cw/cardAspect}
+
+  async function loadImageData(url){
+    return new Promise(resolve=>{
+      const img=new Image();img.crossOrigin='anonymous';
+      img.onload=()=>{try{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);resolve(c.toDataURL('image/jpeg',0.85))}catch(e){resolve(null)}};
+      img.onerror=()=>resolve(null);img.src=url;
+    });
+  }
+  const imageCache={};const imagesToLoad=[];
+  for(let i=0;i<PER_BINDER;i++){
+    const e=entryForSlot(startSlot+i);
+    if(!e||e.type==='empty'||e.type==='gen10'||e.type==='pad') continue;
+    const dexId=e.type==='dex'?e.id:(e.base||null);
+    if(!dexId) continue;
+    const url=useSprites?spriteUrl(dexId):(cardImages[dexId]||spriteUrl(dexId));
+    if(url&&!imageCache[url]) imagesToLoad.push(url);
+  }
+  for(let b=0;b<imagesToLoad.length;b+=20){
+    const batch=imagesToLoad.slice(b,b+20);
+    setStatus(`Loading images for PDF… ${Math.min(b+20,imagesToLoad.length)}/${imagesToLoad.length}`);
+    const results=await Promise.all(batch.map(u=>loadImageData(u)));
+    batch.forEach((u,i)=>{imageCache[u]=results[i]});
+  }
+
+  let firstPage=true;
+  for(let p=0;p<PAGES;p++){
+    const firstSlot=startSlot+p*POCKETS;
+    let hasContent=false;
+    for(let i=0;i<POCKETS;i++){const e=entryForSlot(firstSlot+i);if(e&&e.type!=='empty'){hasContent=true;break}}
+    if(!hasContent) continue;
+    if(!firstPage) pdf.addPage(); firstPage=false;
+
+    const first=entryForSlot(firstSlot);
+    const last=entryForSlot(firstSlot+POCKETS-1);
+    let rangeText=getRangeText(first,last);
+    pdf.setFontSize(9);pdf.setTextColor(100,100,120);
+    pdf.text(`Binder ${binderNum} · Page ${p+1}`,margin,margin+4);
+    pdf.text(rangeText,pw-margin,margin+4,{align:'right'});
+    const gridTop=margin+10;
+
+    for(let i=0;i<POCKETS;i++){
+      const col=i%cols,row=Math.floor(i/cols);
+      const cellX=margin+col*(cardW+gapX)+(cardW-cw)/2;
+      const cellY=gridTop+row*(cardH+gapY)+(cardH-ch)/2;
+      const e=entryForSlot(firstSlot+i);
+
+      pdf.setFillColor(235,235,240);pdf.setDrawColor(180,180,195);
+      pdf.roundedRect(cellX,cellY,cw,ch,1.5,1.5,'FD');
+
+      if(!e||e.type==='empty'){
+        pdf.setFontSize(7);pdf.setTextColor(180,180,195);
+        pdf.text('empty',cellX+cw/2,cellY+ch/2,{align:'center',baseline:'middle'});continue;
+      }
+      if(e.type==='pad'){
+        pdf.setFontSize(6);pdf.setTextColor(210,210,220);
+        pdf.text('— page break —',cellX+cw/2,cellY+ch/2,{align:'center',baseline:'middle'});continue;
+      }
+      if(e.type==='gen10'){
+        pdf.setFontSize(7);pdf.setTextColor(150,150,170);
+        pdf.text('GEN 10',cellX+cw/2,cellY+ch/2-2,{align:'center',baseline:'middle'});
+        pdf.setFontSize(6);
+        pdf.text('#'+String(DEX_MAX+e.slotNum).padStart(4,'0'),cellX+cw/2,cellY+ch/2+3,{align:'center',baseline:'middle'});
+        continue;
+      }
+
+      const dexId=e.type==='dex'?e.id:(e.base||null);
+      const st=getStatus(e.key);
+      const owned=st==='owned';
+      const ordered=st==='ordered';
+      const imgUrl=dexId?(useSprites?spriteUrl(dexId):(cardImages[dexId]||spriteUrl(dexId))):null;
+      const imgData=imgUrl?imageCache[imgUrl]:null;
+      if(imgData){
+        try{
+          if(useSprites){
+            // Sprite: center it with padding, fill background
+            if(owned) pdf.setFillColor(232,240,255);
+            else if(ordered) pdf.setFillColor(255,230,190);
+            else pdf.setFillColor(245,245,250); // missing — light/empty
+            pdf.roundedRect(cellX+0.5,cellY+0.5,cw-1,ch-1,1.2,1.2,'F');
+            const sw=cw*0.7, sh=sw;
+            pdf.addImage(imgData,'PNG',cellX+(cw-sw)/2,cellY+(ch-sh)/2-1,sw,sh);
+          } else {
+            pdf.addImage(imgData,'JPEG',cellX+0.5,cellY+0.5,cw-1,ch-1);
+            // Dim missing slots in PDF too: overlay translucent gray
+            if(!owned && !ordered){
+              pdf.setFillColor(235,235,240);
+              pdf.setGState(new pdf.GState({opacity:0.55}));
+              pdf.roundedRect(cellX+0.5,cellY+0.5,cw-1,ch-1,1.2,1.2,'F');
+              pdf.setGState(new pdf.GState({opacity:1}));
+            } else if(ordered){
+              pdf.setFillColor(255,179,71);
+              pdf.setGState(new pdf.GState({opacity:0.18}));
+              pdf.roundedRect(cellX+0.5,cellY+0.5,cw-1,ch-1,1.2,1.2,'F');
+              pdf.setGState(new pdf.GState({opacity:1}));
+            }
+          }
+        }catch(ex){}
+      }
+
+      if(owned){pdf.setDrawColor(61,220,151);pdf.setLineWidth(0.8);pdf.roundedRect(cellX,cellY,cw,ch,1.5,1.5,'S');pdf.setLineWidth(0.2)}
+      else if(ordered){pdf.setDrawColor(255,179,71);pdf.setLineWidth(0.8);pdf.roundedRect(cellX,cellY,cw,ch,1.5,1.5,'S');pdf.setLineWidth(0.2)}
+
+      // Label
+      const num=e.type==='dex'?'#'+String(e.id).padStart(4,'0'):(dexId?'#'+String(dexId).padStart(4,'0'):'');
+      if(num){
+        pdf.setFillColor(0,0,0);pdf.setFontSize(6);pdf.setTextColor(255,255,255);
+        const lw=pdf.getTextWidth(num)+3;
+        pdf.roundedRect(cellX+1,cellY+1,lw,3.5,0.5,0.5,'F');
+        pdf.text(num,cellX+2.5,cellY+3.5);
+      }
+      // Region badge
+      if(e.region){
+        pdf.setFontSize(5);
+        const colors={Alolan:[116,194,232],Galarian:[215,131,232],Hisuian:[232,180,116],Paldean:[232,116,116],Mega:[255,215,0],Primal:[255,68,102]};
+        const c=colors[e.region]||[200,200,200];
+        const rt=e.region.toUpperCase();const rw=pdf.getTextWidth(rt)+3;
+        pdf.setFillColor(c[0],c[1],c[2]);
+        pdf.roundedRect(cellX+cw-rw-1,cellY+1,rw,3,0.5,0.5,'F');
+        pdf.setTextColor(e.region==='Primal'?255:0,e.region==='Primal'?255:0,e.region==='Primal'?255:0);
+        pdf.text(rt,cellX+cw-rw/2-0.5,cellY+3.2,{align:'center'});
+      }
+      // "NO CARD" overlay for cardless Megas
+      if(e.noCard){
+        pdf.setFillColor(50,40,20);
+        pdf.setGState(new pdf.GState({opacity:0.92}));
+        pdf.rect(cellX+0.5,cellY+ch/2-2.5,cw-1,5,'F');
+        pdf.setGState(new pdf.GState({opacity:1}));
+        pdf.setTextColor(255,215,0);pdf.setFontSize(6);
+        pdf.text('NO TCG CARD',cellX+cw/2,cellY+ch/2+0.5,{align:'center'});
+      }
+      // "TCG" tag for SV-era new Megas
+      if(e.tcgOnly){
+        pdf.setFillColor(0,0,0);pdf.setFontSize(5);pdf.setTextColor(255,215,0);
+        const tt='TCG';const tw=pdf.getTextWidth(tt)+3;
+        pdf.roundedRect(cellX+1,cellY+ch-4.5,tw,3,0.5,0.5,'F');
+        pdf.text(tt,cellX+1+tw/2,cellY+ch-2.2,{align:'center'});
+      }
+      // Name
+      const name=(e.name||'').length>16?e.name.slice(0,15)+'…':e.name;
+      pdf.setFillColor(0,0,0);pdf.setFontSize(5.5);pdf.setTextColor(255,255,255);
+      const nw=pdf.getTextWidth(name)+3;
+      pdf.roundedRect(cellX+cw/2-nw/2,cellY+ch-5,nw,4,0.5,0.5,'F');
+      pdf.text(name,cellX+cw/2,cellY+ch-2,{align:'center'});
+
+      if(owned){pdf.setFillColor(61,220,151);pdf.circle(cellX+cw-3,cellY+ch-3,2,'F');pdf.setTextColor(0,0,0);pdf.setFontSize(7);pdf.text('✓',cellX+cw-3,cellY+ch-2.2,{align:'center'})}
+      else if(ordered){pdf.setFillColor(255,179,71);pdf.circle(cellX+cw-3,cellY+ch-3,2,'F');pdf.setTextColor(0,0,0);pdf.setFontSize(5);pdf.text('ORD',cellX+cw-3,cellY+ch-2.5,{align:'center'})}
+      pdf.setTextColor(100,100,120);pdf.setDrawColor(180,180,195);pdf.setLineWidth(0.2);
+    }
+    setStatus(`Rendering PDF… page ${p+1}/60`);
+    await new Promise(r=>setTimeout(r,0));
+  }
+  pdf.save(`russells-pokedex-binder-${binderNum}-${new Date().toISOString().slice(0,10)}.pdf`);
+  setStatus('PDF saved!');
+}
+
+// ─── Missing-cards full-screen view ───
+// Generation cutoffs (last dex # of each gen)
+const GEN_CUTOFFS = [
+  {name:'Gen 1 (Kanto)',max:151},
+  {name:'Gen 2 (Johto)',max:251},
+  {name:'Gen 3 (Hoenn)',max:386},
+  {name:'Gen 4 (Sinnoh)',max:493},
+  {name:'Gen 5 (Unova)',max:649},
+  {name:'Gen 6 (Kalos)',max:721},
+  {name:'Gen 7 (Alola)',max:809},
+  {name:'Gen 8 (Galar)',max:905},
+  {name:'Gen 9 (Paldea)',max:1025},
+];
+function genForDex(id){
+  for(const g of GEN_CUTOFFS) if(id<=g.max) return g.name;
+  return 'Unknown';
+}
+
+function openMissingView(){
+  document.getElementById('missingView').style.display='block';
+  renderMissingList();
+  document.body.style.overflow='hidden';
+}
+function closeMissingView(){
+  document.getElementById('missingView').style.display='none';
+  document.body.style.overflow='';
+}
+
+function gatherMissingEntries(){
+  // Returns [{key,name,dexId,base,region,section,gen,slot,binder,page,pocket,status}]
+  const out=[];
+  for(let slot=0;slot<TOTAL_SLOTS;slot++){
+    const e=entryForSlot(slot);
+    if(!e||e.type==='empty'||e.type==='gen10'||e.type==='pad') continue;
+    const loc=slotToLoc(slot);
+    const dexId=e.type==='dex'?e.id:(e.base||null);
+    const status=getStatus(e.key);
+    const item={
+      key:e.key, name:e.name, dexId, base:e.base||null,
+      region:e.region||null, type:e.type, slot,
+      binder:loc.binder, page:loc.page, pocket:loc.pocket,
+      status,
+      noCard:e.noCard||false, tcgOnly:e.tcgOnly||false,
+      gen: e.type==='dex' ? genForDex(e.id) : null,
+    };
+    out.push(item);
+  }
+  return out;
+}
+
+function renderMissingList(){
+  const filterText=document.getElementById('missingFilter').value.toLowerCase().trim();
+  const groupBy=document.getElementById('missingGroup').value;
+  const include=document.getElementById('missingInclude').value;
+
+  let entries=gatherMissingEntries().filter(it=>{
+    if(it.status==='owned') return false;
+    // Filter by include mode
+    if(include==='missing'){
+      if(it.status==='ordered') return false;
+      if(it.noCard) return false; // hide cardless from "obtainable" view
+    } else if(include==='missing+ordered'){
+      if(it.noCard) return false;
+    } else if(include==='missing+nocard'){
+      if(it.status==='ordered') return false;
+    }
+    // all-incomplete shows everything not owned
+    if(filterText && !it.name.toLowerCase().includes(filterText)) return false;
+    return true;
+  });
+
+  // Stats summary
+  const total = DEX_MAX + BUILTIN_VARIANTS.length + state.variants.length;
+  const owned = Object.values(state.status).filter(s=>s==='owned').length;
+  const ordered = Object.values(state.status).filter(s=>s==='ordered').length;
+  const missing = total - owned - ordered;
+  document.getElementById('missingSummary').innerHTML =
+    `<b style="color:#ddd">${entries.length}</b> shown · ${missing} missing · ${ordered} ordered · ${owned} owned · ${total} total`;
+
+  // Group
+  const groups=new Map();
+  function pushGroup(label,it){if(!groups.has(label))groups.set(label,[]);groups.get(label).push(it)}
+
+  if(groupBy==='region'){
+    const ORDER=[...GEN_CUTOFFS.map(g=>g.name),
+      'Alolan Forms','Galarian Forms','Hisuian Forms','Paldean Forms',
+      'Mega Evolutions','Primal Reversions','Custom Variants'];
+    entries.forEach(it=>{
+      let label;
+      if(it.type==='dex') label=it.gen;
+      else if(it.region==='Mega') label='Mega Evolutions';
+      else if(it.region==='Primal') label='Primal Reversions';
+      else if(it.region) label=it.region+' Forms';
+      else label='Custom Variants';
+      pushGroup(label,it);
+    });
+    // Reorder by ORDER
+    const ordered=new Map();
+    ORDER.forEach(l=>{if(groups.has(l))ordered.set(l,groups.get(l))});
+    groups.forEach((v,k)=>{if(!ordered.has(k))ordered.set(k,v)});
+    groups.clear(); ordered.forEach((v,k)=>groups.set(k,v));
+  } else if(groupBy==='binder'){
+    entries.forEach(it=>pushGroup(`Binder ${it.binder} · Page ${it.page}`,it));
+  } else {
+    pushGroup('All',entries);
+  }
+
+  const container=document.getElementById('missingContent');
+  container.innerHTML='';
+
+  if(!entries.length){
+    container.innerHTML=`<div class="missing-empty">🎉 Nothing here!<div class="sub">Everything matching your filters is already owned.</div></div>`;
+    return;
+  }
+
+  groups.forEach((items,label)=>{
+    if(!items.length) return;
+    const grp=document.createElement('div');
+    grp.className='missing-group';
+    grp.innerHTML=`<h3>${label} <span class="count">${items.length} card${items.length===1?'':'s'}</span></h3>`;
+    const grid=document.createElement('div');
+    grid.className='missing-grid';
+    items.forEach(it=>grid.appendChild(buildMissingCard(it)));
+    grp.appendChild(grid);
+    container.appendChild(grp);
+  });
+}
+
+function buildMissingCard(it){
+  const div=document.createElement('div');
+  div.className='missing-card'+(it.status==='ordered'?' ordered':'')+(it.noCard?' nocard':'');
+  const dexId=it.dexId;
+  const cardImg=dexId?cardImages[dexId]:null;
+  const sprite=dexId?spriteUrl(dexId):'';
+  const link=dexId?pricedexUrl(dexId):'https://www.thepricedex.com/pokemon/';
+  const num=it.type==='dex'?'#'+String(it.dexId).padStart(4,'0'):(dexId?'#'+String(dexId).padStart(4,'0'):'');
+  const regionColors={Alolan:'#74c2e8',Galarian:'#d783e8',Hisuian:'#e8b474',Paldean:'#e87474',Mega:'#ffd700',Primal:'#ff4466'};
+  const regionTag=it.region?`<span class="region" style="background:${regionColors[it.region]||'#888'};color:${it.region==='Primal'?'#fff':'#000'}">${it.region.toUpperCase()}</span>`:'';
+  const noCardTag=it.noCard?'<span class="region" style="background:#332810;color:#ffd700;border:1px solid #ffd700">NO CARD</span>':'';
+  const tcgTag=it.tcgOnly?'<span class="region" style="background:#1a3a4a;color:#7dd3fc">TCG ONLY</span>':'';
+
+  div.innerHTML=`
+    <div class="thumb">${cardImg?`<img src="${cardImg}" alt="">`:(sprite?`<img src="${sprite}" alt="">`:'—')}</div>
+    <div class="num">${num}</div>
+    <div class="name">${it.name}</div>
+    ${regionTag}${noCardTag}${tcgTag}
+    <div class="loc">B${it.binder} · P${it.page} · K${it.pocket}</div>
+    <div class="actions">
+      <a href="${link}" target="_blank" class="b-link" title="Find this card">🔗</a>
+      <button class="b-order" onclick="markFromList('${it.key.replace(/'/g,"\\'")}','ordered')" title="Mark as ordered">📦</button>
+      <button class="b-own" onclick="markFromList('${it.key.replace(/'/g,"\\'")}','owned')" title="Mark as owned">✓</button>
+    </div>
+  `;
+  return div;
+}
+
+function markFromList(key,status){
+  setStatusForKey(key,status);
+  renderMissingList();
+  // Also refresh main view so it stays in sync if user closes the modal
+}
+
+function exportMissingCSV(){
+  const include=document.getElementById('missingInclude').value;
+  const entries=gatherMissingEntries().filter(it=>{
+    if(it.status==='owned') return false;
+    if(it.status==='ordered' && include==='missing') return false;
+    return true;
+  });
+  const rows=[['Status','Dex#','Name','Region','NoCard','TCGOnly','Binder','Page','Pocket','PricedexLink']];
+  entries.forEach(it=>{
+    rows.push([
+      it.status||'missing',
+      it.dexId||'',
+      it.name,
+      it.region||'',
+      it.noCard?'yes':'',
+      it.tcgOnly?'yes':'',
+      it.binder, it.page, it.pocket,
+      it.dexId?pricedexUrl(it.dexId):'',
+    ]);
+  });
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`missing-cards-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();URL.revokeObjectURL(a.href);
+}
+
+// Esc closes the missing view
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && document.getElementById('missingView').style.display==='block'){closeMissingView()}
+});
+
+// ─── Display mode (TCG cards vs sprites) ───
+function setDisplayMode(mode){
+  localStorage.setItem('displayMode_v1', mode);
+  applyDisplayMode(mode);
+}
+function applyDisplayMode(mode){
+  if(mode==='sprite') document.body.classList.add('sprite-mode');
+  else document.body.classList.remove('sprite-mode');
+  const sel=document.getElementById('displayMode');
+  if(sel) sel.value=mode;
+}
+
+// ─── Status bar ───
+function setStatus(msg){document.getElementById('statusBar').textContent=msg}
+
+// ─── Init ───
+(async()=>{
+  loadState();
+  loadCardCache();
+  applyDisplayMode(localStorage.getItem('displayMode_v1')||'card');
+  await loadPokemon();
+  render();
+})();
+</script>
+</body>
+</html>

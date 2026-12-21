@@ -216,6 +216,9 @@ body.pg4 .pocket .price,body.pg4 .pocket .num{font-size:11px;bottom:40px}
   .ord-row .ord-store-in,.ord-row .stage-pill,.ord-row .ord-arr,.ord-row .ord-go{grid-column:1/-1}}
 .pocket.flash{animation:pktflash 1.6s ease-out}
 @keyframes pktflash{0%,30%{box-shadow:0 0 0 3px #ffcf6a,0 0 18px #ffcf6a}100%{box-shadow:none}}
+/* Embedded Pokédex binder */
+#pokedexView .pokedex-note{font-size:11px;color:#8f9ac4;background:#14142c;border:1px solid #262650;border-radius:8px;padding:8px 12px;margin-bottom:10px;line-height:1.5}
+#pokedexFrame{width:100%;height:calc(100vh - 120px);min-height:520px;border:1px solid #262650;border-radius:10px;background:#1a1a2e;display:block}
 .shop-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:11px;
   padding-top:10px;border-top:1px solid #262650}
 .shop-filter .lnk{background:none;border:none;color:#7ea6ff;cursor:pointer;font-size:12px;text-decoration:underline;padding:0}
@@ -409,6 +412,7 @@ body.pg4 .pocket .foot .stockline{font-size:9.5px}
     <button id="viewPh">Placeholders</button>
     <button id="viewShop" title="Everything you still need that is in stock right now, grouped by store">🛒 Shopping list</button>
     <button id="viewOrdered" title="Every card you've marked Ordered, across all sets — grouped by store, with a shipping stage">📦 Incoming</button>
+    <button id="viewPokedex" title="Your whole Pokédex binder — every National Dex number across two binders, tracked separately from the master sets">📕 Pokédex</button>
     <span class="sep"></span>
     <button id="oneEach" title="Collapse every card to a single pocket — one of each unique artwork, dropping reverse holo, 1st Edition and other duplicate printings">1 per card</button>
     <button onclick="window.print()">Print</button>
@@ -434,6 +438,11 @@ body.pg4 .pocket .foot .stockline{font-size:9.5px}
   <div id="placeholders"></div>
   <div id="shoplist"></div>
   <div id="ordered"></div>
+  <div id="pokedexView" style="display:none">
+    <div class="pokedex-note">Your Pokédex binder, embedded. It saves its own progress separately from the master sets.
+      First time here? <b>Export JSON</b> from your old local copy and <b>Import</b> it below to bring your marks across.</div>
+    <iframe id="pokedexFrame" title="Pokédex Binder" loading="lazy"></iframe>
+  </div>
 </main>
 <datalist id="storeDL"></datalist>
 
@@ -3237,12 +3246,22 @@ function setView(v){
   document.getElementById('viewPh').classList.toggle('on',v==='ph');
   document.getElementById('viewShop').classList.toggle('on',v==='shop');
   document.getElementById('viewOrdered').classList.toggle('on',v==='ordered');
+  document.getElementById('viewPokedex').classList.toggle('on',v==='pokedex');
   document.getElementById('binder').style.display=v==='binder'?'block':'none';
   document.getElementById('checklist').style.display=v==='list'?'block':'none';
   document.getElementById('placeholders').style.display=v==='ph'?'block':'none';
   document.getElementById('shoplist').style.display=v==='shop'?'block':'none';
   document.getElementById('ordered').style.display=v==='ordered'?'block':'none';
+  document.getElementById('pokedexView').style.display=v==='pokedex'?'block':'none';
   document.getElementById('notes').style.display=v==='binder'?'block':'none';
+  /* The Pokédex binder is a separate app; its tab bar, filters and stats don't apply, so
+     hide the species bar while it's showing. Load it only on first open. */
+  document.getElementById('tabs').style.display=v==='pokedex'?'none':'';
+  document.getElementById('speciesBar').style.display=v==='pokedex'?'none':'';
+  if(v==='pokedex'){
+    const fr=document.getElementById('pokedexFrame');
+    if(!fr.src) fr.src='pokedex.html';
+  }
   document.body.classList.toggle('printing-ph',v==='ph');
   document.body.classList.toggle('printing-shop',v==='shop');
   if(v==='ph') renderPlaceholders();
@@ -3254,6 +3273,7 @@ document.getElementById('cameoMode').onchange=e=>setCameoMode(e.target.value);
 document.getElementById('pageSize').onchange=e=>setPageSize(+e.target.value);
 document.getElementById('viewShop').onclick=()=>setView('shop');
 document.getElementById('viewOrdered').onclick=()=>setView('ordered');
+document.getElementById('viewPokedex').onclick=()=>setView('pokedex');
 document.getElementById('viewBinder').onclick=()=>setView('binder');
 document.getElementById('viewList').onclick=()=>setView('list');
 document.getElementById('viewPh').onclick=()=>setView('ph');
